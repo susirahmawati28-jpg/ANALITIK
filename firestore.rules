@@ -1,0 +1,482 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Hardened Primitives
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(ownerUid) {
+      return isSignedIn() && ownerUid == request.auth.uid;
+    }
+
+    function isOwnedCase(caseId) {
+      return isValidId(caseId)
+        && exists(/databases/$(database)/documents/decision_cases/$(caseId))
+        && get(/databases/$(database)/documents/decision_cases/$(caseId)).data.ownerUid == request.auth.uid;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'businessRole', 'privacyConsent', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'businessRole', 'privacyConsent', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidString(data.displayName, 1, 120)
+        && isValidString(data.email, 3, 180)
+        && isValidString(data.businessRole, 1, 80)
+        && data.privacyConsent is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBusinessProfile(data) {
+      return data.keys().hasAll(['ownerUid', 'businessName', 'industry', 'scale', 'productsOrServices', 'targetMarket', 'businessGoals', 'budget', 'constraints', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'businessName', 'industry', 'scale', 'productsOrServices', 'targetMarket', 'businessGoals', 'budget', 'constraints', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && isValidString(data.businessName, 1, 160)
+        && isValidString(data.industry, 1, 100)
+        && data.scale in ['Mikro', 'Kecil', 'Menengah', 'Korporasi']
+        && isValidString(data.productsOrServices, 0, 1000)
+        && isValidString(data.targetMarket, 0, 500)
+        && isValidString(data.businessGoals, 0, 1000)
+        && data.budget is number && data.budget >= 0
+        && isValidString(data.constraints, 0, 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDecisionCase(data) {
+      return data.keys().hasAll(['ownerUid', 'businessProfileId', 'title', 'category', 'priority', 'impactScore', 'recommendedAction', 'status', 'currentStep', 'businessContext', 'problemDescription', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'businessProfileId', 'title', 'category', 'priority', 'impactScore', 'recommendedAction', 'status', 'currentStep', 'businessContext', 'problemDescription', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && isValidString(data.businessProfileId, 0, 128)
+        && isValidString(data.title, 1, 200)
+        && isValidString(data.category, 1, 80)
+        && data.priority in ['Tinggi', 'Sedang', 'Rendah']
+        && data.impactScore is number && data.impactScore >= 0 && data.impactScore <= 100
+        && isValidString(data.recommendedAction, 0, 400)
+        && data.status in ['draft', 'in_progress', 'waiting_approval', 'approved', 'rejected', 'revised']
+        && data.currentStep is int && data.currentStep >= 1 && data.currentStep <= 10
+        && data.businessContext is map && data.businessContext.keys().size() <= 15
+        && data.problemDescription is map && data.problemDescription.keys().size() <= 10
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUploadedFile(data) {
+      return data.keys().hasAll(['ownerUid', 'caseId', 'fileName', 'fileType', 'rowCount', 'detectedColumns', 'columnMapping', 'qualitySummary', 'warnings', 'validationStatus', 'previewRows', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'caseId', 'fileName', 'fileType', 'rowCount', 'detectedColumns', 'columnMapping', 'qualitySummary', 'warnings', 'validationStatus', 'previewRows', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.caseId)
+        && isValidString(data.fileName, 1, 200)
+        && data.fileType in ['csv', 'xlsx', 'sample']
+        && data.rowCount is int && data.rowCount >= 0
+        && data.detectedColumns is list && data.detectedColumns.size() <= 60
+        && data.columnMapping is map && data.columnMapping.keys().size() <= 30
+        && data.qualitySummary is map && data.qualitySummary.keys().size() <= 20
+        && data.warnings is list && data.warnings.size() <= 50
+        && data.validationStatus in ['valid', 'warning', 'invalid']
+        && data.previewRows is list && data.previewRows.size() <= 30
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDataAnalysisResult(data) {
+      return data.keys().hasAll(['ownerUid', 'caseId', 'metrics', 'salesTrend', 'productPerformance', 'missingMetrics', 'limitations', 'insights', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'caseId', 'metrics', 'salesTrend', 'productPerformance', 'missingMetrics', 'limitations', 'insights', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.caseId)
+        && data.metrics is map && data.metrics.keys().size() <= 25
+        && data.salesTrend is list && data.salesTrend.size() <= 120
+        && data.productPerformance is list && data.productPerformance.size() <= 100
+        && data.missingMetrics is list && data.missingMetrics.size() <= 30
+        && data.limitations is list && data.limitations.size() <= 30
+        && data.insights is list && data.insights.size() <= 30
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDiagnosisResult(data) {
+      return data.keys().hasAll(['ownerUid', 'caseId', 'problemSummary', 'rootCauses', 'supportingEvidence', 'facts', 'hypotheses', 'missingInformation', 'confidenceLevel', 'confidenceScore', 'limitations', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'caseId', 'problemSummary', 'rootCauses', 'supportingEvidence', 'facts', 'hypotheses', 'missingInformation', 'confidenceLevel', 'confidenceScore', 'limitations', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.caseId)
+        && isValidString(data.problemSummary, 1, 3000)
+        && data.rootCauses is list && data.rootCauses.size() <= 20
+        && data.supportingEvidence is list && data.supportingEvidence.size() <= 20
+        && data.facts is list && data.facts.size() <= 20
+        && data.hypotheses is list && data.hypotheses.size() <= 20
+        && data.missingInformation is list && data.missingInformation.size() <= 20
+        && data.confidenceLevel in ['Tinggi', 'Sedang', 'Rendah']
+        && data.confidenceScore is number && data.confidenceScore >= 0 && data.confidenceScore <= 100
+        && data.limitations is list && data.limitations.size() <= 20
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDecisionAlternative(data) {
+      return data.keys().hasAll(['ownerUid', 'caseId', 'title', 'description', 'pros', 'cons', 'resourceNeeds', 'complexity', 'risks', 'successConditions', 'criteriaScores', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'caseId', 'title', 'description', 'pros', 'cons', 'resourceNeeds', 'complexity', 'risks', 'successConditions', 'criteriaScores', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.caseId)
+        && isValidString(data.title, 1, 200)
+        && isValidString(data.description, 1, 2500)
+        && data.pros is list && data.pros.size() <= 15
+        && data.cons is list && data.cons.size() <= 15
+        && isValidString(data.resourceNeeds, 0, 800)
+        && data.complexity in ['Rendah', 'Sedang', 'Tinggi']
+        && isValidString(data.risks, 0, 1000)
+        && isValidString(data.successConditions, 0, 1000)
+        && data.criteriaScores is map && data.criteriaScores.keys().size() <= 20
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRiskAssessment(data) {
+      return data.keys().hasAll(['ownerUid', 'caseId', 'riskItems', 'scenarios', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'caseId', 'riskItems', 'scenarios', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.caseId)
+        && data.riskItems is list && data.riskItems.size() <= 25
+        && data.scenarios is map && data.scenarios.keys().size() <= 5
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEvaluationCriteria(data) {
+      return data.keys().hasAll(['ownerUid', 'caseId', 'criteria', 'totalWeight', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'caseId', 'criteria', 'totalWeight', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.caseId)
+        && data.criteria is list && data.criteria.size() <= 20
+        && data.totalWeight is number && data.totalWeight >= 0 && data.totalWeight <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEvaluationResult(data) {
+      return data.keys().hasAll(['ownerUid', 'caseId', 'decisionMatrix', 'normalizedMatrix', 'rankedAlternatives', 'explanation', 'isValid', 'validationErrors', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'caseId', 'decisionMatrix', 'normalizedMatrix', 'rankedAlternatives', 'explanation', 'isValid', 'validationErrors', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.caseId)
+        && data.decisionMatrix is list && data.decisionMatrix.size() <= 20
+        && data.normalizedMatrix is list && data.normalizedMatrix.size() <= 20
+        && data.rankedAlternatives is list && data.rankedAlternatives.size() <= 20
+        && isValidString(data.explanation, 0, 3500)
+        && data.isValid is bool
+        && data.validationErrors is list && data.validationErrors.size() <= 20
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRecommendation(data) {
+      return data.keys().hasAll(['ownerUid', 'caseId', 'primaryStrategy', 'rationale', 'supportingEvidence', 'decisionScore', 'assumptions', 'risks', 'expectedImpact', 'backupAlternative', 'successConditions', 'approvalStatus', 'approvalNote', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'caseId', 'primaryStrategy', 'rationale', 'supportingEvidence', 'decisionScore', 'assumptions', 'risks', 'expectedImpact', 'backupAlternative', 'successConditions', 'approvalStatus', 'approvalNote', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.caseId)
+        && isValidString(data.primaryStrategy, 1, 300)
+        && isValidString(data.rationale, 1, 3000)
+        && data.supportingEvidence is list && data.supportingEvidence.size() <= 20
+        && data.decisionScore is number && data.decisionScore >= 0 && data.decisionScore <= 10
+        && data.assumptions is list && data.assumptions.size() <= 20
+        && data.risks is list && data.risks.size() <= 20
+        && isValidString(data.expectedImpact, 0, 2000)
+        && isValidString(data.backupAlternative, 0, 1200)
+        && data.successConditions is list && data.successConditions.size() <= 20
+        && data.approvalStatus in ['pending', 'approved', 'rejected', 'revised']
+        && isValidString(data.approvalNote, 0, 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidActionPlan(data) {
+      return data.keys().hasAll(['ownerUid', 'caseId', 'items', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'caseId', 'items', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.caseId)
+        && data.items is list && data.items.size() <= 30
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAgentRun(data) {
+      return data.keys().hasAll(['ownerUid', 'caseId', 'agentName', 'role', 'status', 'findings', 'evidence', 'assumptions', 'limitations', 'confidence', 'nextSteps', 'executionMode', 'durationMs', 'createdAt'])
+        && data.keys().hasOnly(['ownerUid', 'caseId', 'agentName', 'role', 'status', 'findings', 'evidence', 'assumptions', 'limitations', 'confidence', 'nextSteps', 'executionMode', 'durationMs', 'createdAt'])
+        && isValidId(data.ownerUid)
+        && data.ownerUid == request.auth.uid
+        && isValidId(data.caseId)
+        && isValidString(data.agentName, 1, 120)
+        && isValidString(data.role, 1, 200)
+        && data.status in ['completed', 'needs_info', 'warning', 'failed']
+        && data.findings is list && data.findings.size() <= 20
+        && data.evidence is list && data.evidence.size() <= 20
+        && data.assumptions is list && data.assumptions.size() <= 20
+        && data.limitations is list && data.limitations.size() <= 20
+        && isValidString(data.confidence, 1, 40)
+        && data.nextSteps is list && data.nextSteps.size() <= 20
+        && data.executionMode in ['gemini_ai', 'rule_based']
+        && data.durationMs is int && data.durationMs >= 0
+        && data.createdAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && userId == request.auth.uid;
+      allow list: if false;
+      allow create: if isSignedIn() && isValidId(userId) && userId == request.auth.uid
+        && isValidProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(userId) && userId == request.auth.uid
+        && isValidProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'businessRole', 'privacyConsent', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(userId) && userId == request.auth.uid;
+    }
+
+    match /business_profiles/{profileId} {
+      allow get: if isSignedIn() && isValidId(profileId) && isOwner(existing().ownerUid);
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(profileId)
+        && isValidBusinessProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(profileId) && isOwner(existing().ownerUid)
+        && isValidBusinessProfile(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['businessName', 'industry', 'scale', 'productsOrServices', 'targetMarket', 'businessGoals', 'budget', 'constraints', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(profileId) && isOwner(existing().ownerUid);
+    }
+
+    match /decision_cases/{caseId} {
+      allow get: if isSignedIn() && isValidId(caseId) && isOwner(existing().ownerUid);
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(caseId)
+        && isValidDecisionCase(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(caseId) && isOwner(existing().ownerUid)
+        && isValidDecisionCase(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['businessProfileId', 'title', 'category', 'priority', 'impactScore', 'recommendedAction', 'status', 'currentStep', 'businessContext', 'problemDescription', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(caseId) && isOwner(existing().ownerUid);
+    }
+
+    match /uploaded_files/{fileId} {
+      allow get: if isSignedIn() && isValidId(fileId) && isOwner(existing().ownerUid);
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(fileId)
+        && isValidUploadedFile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isOwnedCase(incoming().caseId);
+      allow update: if isSignedIn() && isValidId(fileId) && isOwner(existing().ownerUid)
+        && isValidUploadedFile(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().caseId == existing().caseId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['fileName', 'fileType', 'rowCount', 'detectedColumns', 'columnMapping', 'qualitySummary', 'warnings', 'validationStatus', 'previewRows', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(fileId) && isOwner(existing().ownerUid);
+    }
+
+    match /data_analysis_results/{analysisId} {
+      allow get: if isSignedIn() && isValidId(analysisId) && isOwner(existing().ownerUid);
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(analysisId)
+        && isValidDataAnalysisResult(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isOwnedCase(incoming().caseId);
+      allow update: if isSignedIn() && isValidId(analysisId) && isOwner(existing().ownerUid)
+        && isValidDataAnalysisResult(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().caseId == existing().caseId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['metrics', 'salesTrend', 'productPerformance', 'missingMetrics', 'limitations', 'insights', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(analysisId) && isOwner(existing().ownerUid);
+    }
+
+    match /diagnosis_results/{diagnosisId} {
+      allow get: if isSignedIn() && isValidId(diagnosisId) && isOwner(existing().ownerUid);
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(diagnosisId)
+        && isValidDiagnosisResult(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isOwnedCase(incoming().caseId);
+      allow update: if isSignedIn() && isValidId(diagnosisId) && isOwner(existing().ownerUid)
+        && isValidDiagnosisResult(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().caseId == existing().caseId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['problemSummary', 'rootCauses', 'supportingEvidence', 'facts', 'hypotheses', 'missingInformation', 'confidenceLevel', 'confidenceScore', 'limitations', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(diagnosisId) && isOwner(existing().ownerUid);
+    }
+
+    match /decision_alternatives/{altId} {
+      allow get: if isSignedIn() && isValidId(altId) && isOwner(existing().ownerUid);
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(altId)
+        && isValidDecisionAlternative(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isOwnedCase(incoming().caseId);
+      allow update: if isSignedIn() && isValidId(altId) && isOwner(existing().ownerUid)
+        && isValidDecisionAlternative(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().caseId == existing().caseId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'pros', 'cons', 'resourceNeeds', 'complexity', 'risks', 'successConditions', 'criteriaScores', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(altId) && isOwner(existing().ownerUid);
+    }
+
+    match /risk_assessments/{riskId} {
+      allow get: if isSignedIn() && isValidId(riskId) && isOwner(existing().ownerUid);
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(riskId)
+        && isValidRiskAssessment(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isOwnedCase(incoming().caseId);
+      allow update: if isSignedIn() && isValidId(riskId) && isOwner(existing().ownerUid)
+        && isValidRiskAssessment(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().caseId == existing().caseId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['riskItems', 'scenarios', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(riskId) && isOwner(existing().ownerUid);
+    }
+
+    match /evaluation_criteria/{criteriaSetId} {
+      allow get: if isSignedIn() && isValidId(criteriaSetId) && isOwner(existing().ownerUid);
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(criteriaSetId)
+        && isValidEvaluationCriteria(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isOwnedCase(incoming().caseId);
+      allow update: if isSignedIn() && isValidId(criteriaSetId) && isOwner(existing().ownerUid)
+        && isValidEvaluationCriteria(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().caseId == existing().caseId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['criteria', 'totalWeight', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(criteriaSetId) && isOwner(existing().ownerUid);
+    }
+
+    match /evaluation_results/{evalId} {
+      allow get: if isSignedIn() && isValidId(evalId) && isOwner(existing().ownerUid);
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(evalId)
+        && isValidEvaluationResult(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isOwnedCase(incoming().caseId);
+      allow update: if isSignedIn() && isValidId(evalId) && isOwner(existing().ownerUid)
+        && isValidEvaluationResult(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().caseId == existing().caseId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['decisionMatrix', 'normalizedMatrix', 'rankedAlternatives', 'explanation', 'isValid', 'validationErrors', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(evalId) && isOwner(existing().ownerUid);
+    }
+
+    match /recommendations/{recId} {
+      allow get: if isSignedIn() && isValidId(recId) && isOwner(existing().ownerUid);
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(recId)
+        && isValidRecommendation(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isOwnedCase(incoming().caseId);
+      allow update: if isSignedIn() && isValidId(recId) && isOwner(existing().ownerUid)
+        && isValidRecommendation(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().caseId == existing().caseId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['approvalStatus', 'approvalNote', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['primaryStrategy', 'rationale', 'supportingEvidence', 'decisionScore', 'assumptions', 'risks', 'expectedImpact', 'backupAlternative', 'successConditions', 'approvalStatus', 'approvalNote', 'updatedAt'])
+        );
+      allow delete: if isSignedIn() && isValidId(recId) && isOwner(existing().ownerUid);
+    }
+
+    match /action_plans/{planId} {
+      allow get: if isSignedIn() && isValidId(planId) && isOwner(existing().ownerUid);
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(planId)
+        && isValidActionPlan(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isOwnedCase(incoming().caseId);
+      allow update: if isSignedIn() && isValidId(planId) && isOwner(existing().ownerUid)
+        && isValidActionPlan(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().caseId == existing().caseId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['items', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(planId) && isOwner(existing().ownerUid);
+    }
+
+    match /agent_runs/{runId} {
+      allow get: if isSignedIn() && isValidId(runId) && isOwner(existing().ownerUid);
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(runId)
+        && isValidAgentRun(incoming())
+        && incoming().createdAt == request.time
+        && isOwnedCase(incoming().caseId);
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(runId) && isOwner(existing().ownerUid);
+    }
+  }
+}

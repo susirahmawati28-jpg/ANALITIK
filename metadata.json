@@ -1,0 +1,6 @@
+{
+  "name": "DecisionDesk",
+  "description": "Sistem Analitik Bisnis & Pendukung Keputusan Berbasis AI untuk Pemilik Bisnis, UMKM, dan Manajer di Indonesia.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

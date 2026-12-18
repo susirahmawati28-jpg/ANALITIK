@@ -1,0 +1,298 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pengguna terautentikasi dan preferensi privasi DecisionDesk.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "businessRole": { "type": "string", "maxLength": 80 },
+        "privacyConsent": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "businessRole", "privacyConsent", "createdAt", "updatedAt"]
+    },
+    "BusinessProfile": {
+      "title": "BusinessProfile",
+      "description": "Profil usaha pemilik bisnis atau UMKM.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "industry": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "scale": { "type": "string", "enum": ["Mikro", "Kecil", "Menengah", "Korporasi"] },
+        "productsOrServices": { "type": "string", "maxLength": 1000 },
+        "targetMarket": { "type": "string", "maxLength": 500 },
+        "businessGoals": { "type": "string", "maxLength": 1000 },
+        "budget": { "type": "number" },
+        "constraints": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "businessName", "industry", "scale", "productsOrServices", "targetMarket", "businessGoals", "budget", "constraints", "createdAt", "updatedAt"]
+    },
+    "DecisionCase": {
+      "title": "DecisionCase",
+      "description": "Kasus keputusan bisnis terstruktur mulai dari konteks hingga rencana aksi.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessProfileId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "priority": { "type": "string", "enum": ["Tinggi", "Sedang", "Rendah"] },
+        "impactScore": { "type": "number" },
+        "recommendedAction": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["draft", "in_progress", "waiting_approval", "approved", "rejected", "revised"] },
+        "currentStep": { "type": "integer" },
+        "businessContext": { "type": "object" },
+        "problemDescription": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "title", "category", "priority", "impactScore", "recommendedAction", "status", "currentStep", "businessContext", "problemDescription", "createdAt", "updatedAt"]
+    },
+    "UploadedFile": {
+      "title": "UploadedFile",
+      "description": "Metadata dataset CSV/XLSX, pemetaan kolom, pratinjau terbatas, dan status validasi.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "caseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "fileType": { "type": "string", "enum": ["csv", "xlsx", "sample"] },
+        "rowCount": { "type": "integer" },
+        "detectedColumns": { "type": "array" },
+        "columnMapping": { "type": "object" },
+        "qualitySummary": { "type": "object" },
+        "warnings": { "type": "array" },
+        "validationStatus": { "type": "string", "enum": ["valid", "warning", "invalid"] },
+        "previewRows": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "caseId", "fileName", "fileType", "rowCount", "detectedColumns", "columnMapping", "qualitySummary", "warnings", "validationStatus", "previewRows", "createdAt", "updatedAt"]
+    },
+    "DataAnalysisResult": {
+      "title": "DataAnalysisResult",
+      "description": "Hasil perhitungan metrik bisnis, tren penjualan, kinerja produk, dan keterbatasan data.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "caseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "metrics": { "type": "object" },
+        "salesTrend": { "type": "array" },
+        "productPerformance": { "type": "array" },
+        "missingMetrics": { "type": "array" },
+        "limitations": { "type": "array" },
+        "insights": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "caseId", "metrics", "salesTrend", "productPerformance", "missingMetrics", "limitations", "insights", "createdAt", "updatedAt"]
+    },
+    "DiagnosisResult": {
+      "title": "DiagnosisResult",
+      "description": "Hasil diagnosis masalah bisnis, akar penyebab, bukti pendukung, dan keterbatasan.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "caseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "problemSummary": { "type": "string", "maxLength": 2500 },
+        "rootCauses": { "type": "array" },
+        "supportingEvidence": { "type": "array" },
+        "facts": { "type": "array" },
+        "hypotheses": { "type": "array" },
+        "missingInformation": { "type": "array" },
+        "confidenceLevel": { "type": "string", "enum": ["Tinggi", "Sedang", "Rendah"] },
+        "confidenceScore": { "type": "number" },
+        "limitations": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "caseId", "problemSummary", "rootCauses", "supportingEvidence", "facts", "hypotheses", "missingInformation", "confidenceLevel", "confidenceScore", "limitations", "createdAt", "updatedAt"]
+    },
+    "DecisionAlternative": {
+      "title": "DecisionAlternative",
+      "description": "Alternatif strategi beserta keunggulan, kekurangan, risiko, dan skor kriteria SAW.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "caseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "pros": { "type": "array" },
+        "cons": { "type": "array" },
+        "resourceNeeds": { "type": "string", "maxLength": 600 },
+        "complexity": { "type": "string", "enum": ["Rendah", "Sedang", "Tinggi"] },
+        "risks": { "type": "string", "maxLength": 800 },
+        "successConditions": { "type": "string", "maxLength": 800 },
+        "criteriaScores": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "caseId", "title", "description", "pros", "cons", "resourceNeeds", "complexity", "risks", "successConditions", "criteriaScores", "createdAt", "updatedAt"]
+    },
+    "RiskAssessment": {
+      "title": "RiskAssessment",
+      "description": "Evaluasi risiko dan perbandingan skenario konservatif, moderat, optimistis.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "caseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "riskItems": { "type": "array" },
+        "scenarios": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "caseId", "riskItems", "scenarios", "createdAt", "updatedAt"]
+    },
+    "EvaluationCriteria": {
+      "title": "EvaluationCriteria",
+      "description": "Daftar kriteria benefit/cost dan bobot SAW yang berjumlah 100%.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "caseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "criteria": { "type": "array" },
+        "totalWeight": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "caseId", "criteria", "totalWeight", "createdAt", "updatedAt"]
+    },
+    "EvaluationResult": {
+      "title": "EvaluationResult",
+      "description": "Matriks keputusan SAW, matriks ternormalisasi, peringkat akhir, dan penjelasan.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "caseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "decisionMatrix": { "type": "array" },
+        "normalizedMatrix": { "type": "array" },
+        "rankedAlternatives": { "type": "array" },
+        "explanation": { "type": "string", "maxLength": 3000 },
+        "isValid": { "type": "boolean" },
+        "validationErrors": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "caseId", "decisionMatrix", "normalizedMatrix", "rankedAlternatives", "explanation", "isValid", "validationErrors", "createdAt", "updatedAt"]
+    },
+    "Recommendation": {
+      "title": "Recommendation",
+      "description": "Rekomendasi strategi utama, alasan, bukti, alternatif cadangan, dan persetujuan pengguna.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "caseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "primaryStrategy": { "type": "string", "maxLength": 300 },
+        "rationale": { "type": "string", "maxLength": 2500 },
+        "supportingEvidence": { "type": "array" },
+        "decisionScore": { "type": "number" },
+        "assumptions": { "type": "array" },
+        "risks": { "type": "array" },
+        "expectedImpact": { "type": "string", "maxLength": 1500 },
+        "backupAlternative": { "type": "string", "maxLength": 1000 },
+        "successConditions": { "type": "array" },
+        "approvalStatus": { "type": "string", "enum": ["pending", "approved", "rejected", "revised"] },
+        "approvalNote": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "caseId", "primaryStrategy", "rationale", "supportingEvidence", "decisionScore", "assumptions", "risks", "expectedImpact", "backupAlternative", "successConditions", "approvalStatus", "approvalNote", "createdAt", "updatedAt"]
+    },
+    "ActionPlan": {
+      "title": "ActionPlan",
+      "description": "Rencana aksi implementasi keputusan yang dapat ditandai dan disesuaikan pengguna.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "caseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "items": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "caseId", "items", "createdAt", "updatedAt"]
+    },
+    "AgentRun": {
+      "title": "AgentRun",
+      "description": "Log eksekusi terstruktur Orchestrator dan 5 agen spesialis.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "caseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "agentName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["completed", "needs_info", "warning", "failed"] },
+        "findings": { "type": "array" },
+        "evidence": { "type": "array" },
+        "assumptions": { "type": "array" },
+        "limitations": { "type": "array" },
+        "confidence": { "type": "string", "maxLength": 40 },
+        "nextSteps": { "type": "array" },
+        "executionMode": { "type": "string", "enum": ["gemini_ai", "rule_based"] },
+        "durationMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "caseId", "agentName", "role", "status", "findings", "evidence", "assumptions", "limitations", "confidence", "nextSteps", "executionMode", "durationMs", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/profiles/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil privat pengguna berdasarkan auth.uid"
+    },
+    "/business_profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/BusinessProfile" },
+      "description": "Profil usaha milik pengguna"
+    },
+    "/decision_cases/{caseId}": {
+      "schema": { "$ref": "#/entities/DecisionCase" },
+      "description": "Kasus keputusan bisnis milik pengguna"
+    },
+    "/uploaded_files/{fileId}": {
+      "schema": { "$ref": "#/entities/UploadedFile" },
+      "description": "Metadata file CSV/XLSX terunggah dan ringkasan kualitas"
+    },
+    "/data_analysis_results/{analysisId}": {
+      "schema": { "$ref": "#/entities/DataAnalysisResult" },
+      "description": "Hasil analitik kuantitatif dataset bisnis"
+    },
+    "/diagnosis_results/{diagnosisId}": {
+      "schema": { "$ref": "#/entities/DiagnosisResult" },
+      "description": "Hasil diagnosis akar penyebab masalah bisnis"
+    },
+    "/decision_alternatives/{altId}": {
+      "schema": { "$ref": "#/entities/DecisionAlternative" },
+      "description": "Alternatif strategi untuk kasus keputusan"
+    },
+    "/risk_assessments/{riskId}": {
+      "schema": { "$ref": "#/entities/RiskAssessment" },
+      "description": "Evaluasi risiko dan skenario"
+    },
+    "/evaluation_criteria/{criteriaSetId}": {
+      "schema": { "$ref": "#/entities/EvaluationCriteria" },
+      "description": "Kriteria dan bobot SAW per kasus keputusan"
+    },
+    "/evaluation_results/{evalId}": {
+      "schema": { "$ref": "#/entities/EvaluationResult" },
+      "description": "Hasil perhitungan dan peringkat SAW"
+    },
+    "/recommendations/{recId}": {
+      "schema": { "$ref": "#/entities/Recommendation" },
+      "description": "Rekomendasi akhir dan status persetujuan pengguna"
+    },
+    "/action_plans/{planId}": {
+      "schema": { "$ref": "#/entities/ActionPlan" },
+      "description": "Rencana aksi implementasi strategi"
+    },
+    "/agent_runs/{runId}": {
+      "schema": { "$ref": "#/entities/AgentRun" },
+      "description": "Log eksekusi agen AI dan rule-based"
+    }
+  }
+}
