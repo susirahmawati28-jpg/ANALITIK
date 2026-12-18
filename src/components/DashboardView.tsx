@@ -18,7 +18,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { authFetch } from '../lib/firebase';
+import { authFetch, parseJsonResponse } from '../lib/firebase';
 import { formatDateID, formatNumberID, getStatusLabelID } from '../lib/formatters';
 import type {
   AgentRunRecord,
@@ -214,10 +214,11 @@ export function DashboardView({
             : null,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Gagal mendapatkan jawaban asisten.');
-      }
+      const data = await parseJsonResponse<{
+        answer: string;
+        evidenceUsed?: string[];
+        executionMode?: 'gemini_ai' | 'rule_based';
+      }>(res, 'Asisten AI (/api/ai/assistant)');
       setMessages((prev) => [
         ...prev,
         {

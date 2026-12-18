@@ -272,173 +272,230 @@ service cloud.firestore {
     }
 
     match /business_profiles/{profileId} {
-      allow get: if isSignedIn() && isValidId(profileId) && isOwner(existing().ownerUid);
+      allow get: if isSignedIn() && isValidId(profileId) && (resource == null || isOwner(existing().ownerUid));
       allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
       allow create: if isSignedIn() && isValidId(profileId)
         && isValidBusinessProfile(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isSignedIn() && isValidId(profileId) && isOwner(existing().ownerUid)
+      allow update: if isSignedIn() && isValidId(profileId)
         && isValidBusinessProfile(incoming())
+        && resource != null
+        && isOwner(existing().ownerUid)
         && incoming().ownerUid == existing().ownerUid
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['businessName', 'industry', 'scale', 'productsOrServices', 'targetMarket', 'businessGoals', 'budget', 'constraints', 'updatedAt']);
-      allow delete: if isSignedIn() && isValidId(profileId) && isOwner(existing().ownerUid);
+      allow delete: if isSignedIn() && isValidId(profileId) && resource != null && isOwner(existing().ownerUid);
     }
 
     match /decision_cases/{caseId} {
-      allow get: if isSignedIn() && isValidId(caseId) && isOwner(existing().ownerUid);
+      allow get: if isSignedIn() && isValidId(caseId) && (resource == null || isOwner(existing().ownerUid));
       allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
       allow create: if isSignedIn() && isValidId(caseId)
         && isValidDecisionCase(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isSignedIn() && isValidId(caseId) && isOwner(existing().ownerUid)
+      allow update: if isSignedIn() && isValidId(caseId)
         && isValidDecisionCase(incoming())
+        && resource != null
+        && isOwner(existing().ownerUid)
         && incoming().ownerUid == existing().ownerUid
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['businessProfileId', 'title', 'category', 'priority', 'impactScore', 'recommendedAction', 'status', 'currentStep', 'businessContext', 'problemDescription', 'updatedAt']);
-      allow delete: if isSignedIn() && isValidId(caseId) && isOwner(existing().ownerUid);
+      allow delete: if isSignedIn() && isValidId(caseId) && resource != null && isOwner(existing().ownerUid);
     }
 
     match /uploaded_files/{fileId} {
-      allow get: if isSignedIn() && isValidId(fileId) && isOwner(existing().ownerUid);
+      allow get: if isSignedIn() && isValidId(fileId)
+        && (resource == null || (isOwner(existing().ownerUid) && isOwnedCase(existing().caseId)));
       allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
       allow create: if isSignedIn() && isValidId(fileId)
         && isValidUploadedFile(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && isOwnedCase(incoming().caseId);
-      allow update: if isSignedIn() && isValidId(fileId) && isOwner(existing().ownerUid)
+      allow update: if isSignedIn() && isValidId(fileId)
         && isValidUploadedFile(incoming())
+        && resource != null
+        && isOwner(existing().ownerUid)
+        && isOwnedCase(existing().caseId)
         && incoming().ownerUid == existing().ownerUid
         && incoming().caseId == existing().caseId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['fileName', 'fileType', 'rowCount', 'detectedColumns', 'columnMapping', 'qualitySummary', 'warnings', 'validationStatus', 'previewRows', 'updatedAt']);
-      allow delete: if isSignedIn() && isValidId(fileId) && isOwner(existing().ownerUid);
+      allow delete: if isSignedIn() && isValidId(fileId)
+        && resource != null
+        && isOwner(existing().ownerUid)
+        && isOwnedCase(existing().caseId);
     }
 
     match /data_analysis_results/{analysisId} {
-      allow get: if isSignedIn() && isValidId(analysisId) && isOwner(existing().ownerUid);
+      allow get: if isSignedIn() && isValidId(analysisId)
+        && (resource == null || (isOwner(existing().ownerUid) && isOwnedCase(existing().caseId)));
       allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
       allow create: if isSignedIn() && isValidId(analysisId)
         && isValidDataAnalysisResult(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && isOwnedCase(incoming().caseId);
-      allow update: if isSignedIn() && isValidId(analysisId) && isOwner(existing().ownerUid)
+      allow update: if isSignedIn() && isValidId(analysisId)
         && isValidDataAnalysisResult(incoming())
+        && resource != null
+        && isOwner(existing().ownerUid)
+        && isOwnedCase(existing().caseId)
         && incoming().ownerUid == existing().ownerUid
         && incoming().caseId == existing().caseId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['metrics', 'salesTrend', 'productPerformance', 'missingMetrics', 'limitations', 'insights', 'updatedAt']);
-      allow delete: if isSignedIn() && isValidId(analysisId) && isOwner(existing().ownerUid);
+      allow delete: if isSignedIn() && isValidId(analysisId)
+        && resource != null
+        && isOwner(existing().ownerUid)
+        && isOwnedCase(existing().caseId);
     }
 
     match /diagnosis_results/{diagnosisId} {
-      allow get: if isSignedIn() && isValidId(diagnosisId) && isOwner(existing().ownerUid);
+      allow get: if isSignedIn() && isValidId(diagnosisId)
+        && (resource == null || (isOwner(existing().ownerUid) && isOwnedCase(existing().caseId)));
       allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
       allow create: if isSignedIn() && isValidId(diagnosisId)
         && isValidDiagnosisResult(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && isOwnedCase(incoming().caseId);
-      allow update: if isSignedIn() && isValidId(diagnosisId) && isOwner(existing().ownerUid)
+      allow update: if isSignedIn() && isValidId(diagnosisId)
         && isValidDiagnosisResult(incoming())
+        && resource != null
+        && isOwner(existing().ownerUid)
+        && isOwnedCase(existing().caseId)
         && incoming().ownerUid == existing().ownerUid
         && incoming().caseId == existing().caseId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['problemSummary', 'rootCauses', 'supportingEvidence', 'facts', 'hypotheses', 'missingInformation', 'confidenceLevel', 'confidenceScore', 'limitations', 'updatedAt']);
-      allow delete: if isSignedIn() && isValidId(diagnosisId) && isOwner(existing().ownerUid);
+      allow delete: if isSignedIn() && isValidId(diagnosisId)
+        && resource != null
+        && isOwner(existing().ownerUid)
+        && isOwnedCase(existing().caseId);
     }
 
     match /decision_alternatives/{altId} {
-      allow get: if isSignedIn() && isValidId(altId) && isOwner(existing().ownerUid);
+      allow get: if isSignedIn() && isValidId(altId)
+        && (resource == null || (isOwner(existing().ownerUid) && isOwnedCase(existing().caseId)));
       allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
       allow create: if isSignedIn() && isValidId(altId)
         && isValidDecisionAlternative(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && isOwnedCase(incoming().caseId);
-      allow update: if isSignedIn() && isValidId(altId) && isOwner(existing().ownerUid)
+      allow update: if isSignedIn() && isValidId(altId)
         && isValidDecisionAlternative(incoming())
+        && resource != null
+        && isOwner(existing().ownerUid)
+        && isOwnedCase(existing().caseId)
         && incoming().ownerUid == existing().ownerUid
         && incoming().caseId == existing().caseId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'pros', 'cons', 'resourceNeeds', 'complexity', 'risks', 'successConditions', 'criteriaScores', 'updatedAt']);
-      allow delete: if isSignedIn() && isValidId(altId) && isOwner(existing().ownerUid);
+      allow delete: if isSignedIn() && isValidId(altId)
+        && resource != null
+        && isOwner(existing().ownerUid)
+        && isOwnedCase(existing().caseId);
     }
 
     match /risk_assessments/{riskId} {
-      allow get: if isSignedIn() && isValidId(riskId) && isOwner(existing().ownerUid);
+      allow get: if isSignedIn() && isValidId(riskId)
+        && (resource == null || (isOwner(existing().ownerUid) && isOwnedCase(existing().caseId)));
       allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
       allow create: if isSignedIn() && isValidId(riskId)
         && isValidRiskAssessment(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && isOwnedCase(incoming().caseId);
-      allow update: if isSignedIn() && isValidId(riskId) && isOwner(existing().ownerUid)
+      allow update: if isSignedIn() && isValidId(riskId)
         && isValidRiskAssessment(incoming())
+        && resource != null
+        && isOwner(existing().ownerUid)
+        && isOwnedCase(existing().caseId)
         && incoming().ownerUid == existing().ownerUid
         && incoming().caseId == existing().caseId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['riskItems', 'scenarios', 'updatedAt']);
-      allow delete: if isSignedIn() && isValidId(riskId) && isOwner(existing().ownerUid);
+      allow delete: if isSignedIn() && isValidId(riskId)
+        && resource != null
+        && isOwner(existing().ownerUid)
+        && isOwnedCase(existing().caseId);
     }
 
     match /evaluation_criteria/{criteriaSetId} {
-      allow get: if isSignedIn() && isValidId(criteriaSetId) && isOwner(existing().ownerUid);
+      allow get: if isSignedIn() && isValidId(criteriaSetId)
+        && (resource == null || (isOwner(existing().ownerUid) && isOwnedCase(existing().caseId)));
       allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
       allow create: if isSignedIn() && isValidId(criteriaSetId)
         && isValidEvaluationCriteria(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && isOwnedCase(incoming().caseId);
-      allow update: if isSignedIn() && isValidId(criteriaSetId) && isOwner(existing().ownerUid)
+      allow update: if isSignedIn() && isValidId(criteriaSetId)
         && isValidEvaluationCriteria(incoming())
+        && resource != null
+        && isOwner(existing().ownerUid)
+        && isOwnedCase(existing().caseId)
         && incoming().ownerUid == existing().ownerUid
         && incoming().caseId == existing().caseId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['criteria', 'totalWeight', 'updatedAt']);
-      allow delete: if isSignedIn() && isValidId(criteriaSetId) && isOwner(existing().ownerUid);
+      allow delete: if isSignedIn() && isValidId(criteriaSetId)
+        && resource != null
+        && isOwner(existing().ownerUid)
+        && isOwnedCase(existing().caseId);
     }
 
     match /evaluation_results/{evalId} {
-      allow get: if isSignedIn() && isValidId(evalId) && isOwner(existing().ownerUid);
+      allow get: if isSignedIn() && isValidId(evalId)
+        && (resource == null || (isOwner(existing().ownerUid) && isOwnedCase(existing().caseId)));
       allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
       allow create: if isSignedIn() && isValidId(evalId)
         && isValidEvaluationResult(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && isOwnedCase(incoming().caseId);
-      allow update: if isSignedIn() && isValidId(evalId) && isOwner(existing().ownerUid)
+      allow update: if isSignedIn() && isValidId(evalId)
         && isValidEvaluationResult(incoming())
+        && resource != null
+        && isOwner(existing().ownerUid)
+        && isOwnedCase(existing().caseId)
         && incoming().ownerUid == existing().ownerUid
         && incoming().caseId == existing().caseId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['decisionMatrix', 'normalizedMatrix', 'rankedAlternatives', 'explanation', 'isValid', 'validationErrors', 'updatedAt']);
-      allow delete: if isSignedIn() && isValidId(evalId) && isOwner(existing().ownerUid);
+      allow delete: if isSignedIn() && isValidId(evalId)
+        && resource != null
+        && isOwner(existing().ownerUid)
+        && isOwnedCase(existing().caseId);
     }
 
     match /recommendations/{recId} {
-      allow get: if isSignedIn() && isValidId(recId) && isOwner(existing().ownerUid);
+      allow get: if isSignedIn() && isValidId(recId)
+        && (resource == null || (isOwner(existing().ownerUid) && isOwnedCase(existing().caseId)));
       allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
       allow create: if isSignedIn() && isValidId(recId)
         && isValidRecommendation(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && isOwnedCase(incoming().caseId);
-      allow update: if isSignedIn() && isValidId(recId) && isOwner(existing().ownerUid)
+      allow update: if isSignedIn() && isValidId(recId)
         && isValidRecommendation(incoming())
+        && resource != null
+        && isOwner(existing().ownerUid)
+        && isOwnedCase(existing().caseId)
         && incoming().ownerUid == existing().ownerUid
         && incoming().caseId == existing().caseId
         && incoming().createdAt == existing().createdAt
@@ -447,36 +504,50 @@ service cloud.firestore {
           incoming().diff(existing()).affectedKeys().hasOnly(['approvalStatus', 'approvalNote', 'updatedAt']) ||
           incoming().diff(existing()).affectedKeys().hasOnly(['primaryStrategy', 'rationale', 'supportingEvidence', 'decisionScore', 'assumptions', 'risks', 'expectedImpact', 'backupAlternative', 'successConditions', 'approvalStatus', 'approvalNote', 'updatedAt'])
         );
-      allow delete: if isSignedIn() && isValidId(recId) && isOwner(existing().ownerUid);
+      allow delete: if isSignedIn() && isValidId(recId)
+        && resource != null
+        && isOwner(existing().ownerUid)
+        && isOwnedCase(existing().caseId);
     }
 
     match /action_plans/{planId} {
-      allow get: if isSignedIn() && isValidId(planId) && isOwner(existing().ownerUid);
+      allow get: if isSignedIn() && isValidId(planId)
+        && (resource == null || (isOwner(existing().ownerUid) && isOwnedCase(existing().caseId)));
       allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
       allow create: if isSignedIn() && isValidId(planId)
         && isValidActionPlan(incoming())
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && isOwnedCase(incoming().caseId);
-      allow update: if isSignedIn() && isValidId(planId) && isOwner(existing().ownerUid)
+      allow update: if isSignedIn() && isValidId(planId)
         && isValidActionPlan(incoming())
+        && resource != null
+        && isOwner(existing().ownerUid)
+        && isOwnedCase(existing().caseId)
         && incoming().ownerUid == existing().ownerUid
         && incoming().caseId == existing().caseId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['items', 'updatedAt']);
-      allow delete: if isSignedIn() && isValidId(planId) && isOwner(existing().ownerUid);
+      allow delete: if isSignedIn() && isValidId(planId)
+        && resource != null
+        && isOwner(existing().ownerUid)
+        && isOwnedCase(existing().caseId);
     }
 
     match /agent_runs/{runId} {
-      allow get: if isSignedIn() && isValidId(runId) && isOwner(existing().ownerUid);
+      allow get: if isSignedIn() && isValidId(runId)
+        && (resource == null || (isOwner(existing().ownerUid) && isOwnedCase(existing().caseId)));
       allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
       allow create: if isSignedIn() && isValidId(runId)
         && isValidAgentRun(incoming())
         && incoming().createdAt == request.time
         && isOwnedCase(incoming().caseId);
       allow update: if false;
-      allow delete: if isSignedIn() && isValidId(runId) && isOwner(existing().ownerUid);
+      allow delete: if isSignedIn() && isValidId(runId)
+        && resource != null
+        && isOwner(existing().ownerUid)
+        && isOwnedCase(existing().caseId);
     }
   }
 }

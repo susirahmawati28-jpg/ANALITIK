@@ -18,7 +18,7 @@ import {
   parseBusinessFile,
   validateAndAnalyzeDataset,
 } from '../lib/analyticsEngine';
-import { authFetch } from '../lib/firebase';
+import { authFetch, parseJsonResponse } from '../lib/firebase';
 import { formatNumberID, formatPercentID, formatRupiah, getStatusLabelID } from '../lib/formatters';
 import { exportDecisionPdf } from '../lib/pdfExport';
 import { SAMPLE_HEADERS, SAMPLE_UMKM_ROWS } from '../lib/sampleData';
@@ -528,9 +528,20 @@ export function NewDecisionWorkflow({
             : null,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Gagal menjalankan Orchestrator AI.');
+      const data = await parseJsonResponse<{
+        executionMode?: 'gemini_ai' | 'rule_based';
+        diagnosis?: Omit<DiagnosisResult, 'id' | 'ownerUid' | 'caseId' | 'createdAt' | 'updatedAt'>;
+        criteria?: EvaluationCriterion[];
+        alternatives?: Omit<DecisionAlternative, 'ownerUid' | 'caseId'>[];
+        riskAssessment?: Omit<RiskAssessment, 'id' | 'ownerUid' | 'caseId' | 'createdAt' | 'updatedAt'>;
+        actionPlanItems?: ActionPlanItem[];
+        agentRuns?: Omit<AgentRunRecord, 'id' | 'ownerUid' | 'caseId' | 'createdAt'>[];
+      }>(res, 'Orchestrator AI (/api/ai/run-decision-workflow)');
+
+      if (!data.diagnosis || !data.riskAssessment) {
+        throw new Error(
+          'Respons backend tidak memuat hasil diagnosis atau penilaian risiko yang lengkap. Silakan coba jalankan ulang.',
+        );
       }
 
       const nextDiagnosis: DiagnosisResult = {
@@ -538,7 +549,8 @@ export function NewDecisionWorkflow({
         caseId: activeId,
         ...data.diagnosis,
       };
-      const nextCriteria: EvaluationCriterion[] = data.criteria || DEFAULT_CRITERIA;
+      const nextCriteria: EvaluationCriterion[] =
+        Array.isArray(data.criteria) && data.criteria.length > 0 ? data.criteria : DEFAULT_CRITERIA;
       const nextAlternatives: DecisionAlternative[] = (data.alternatives || []).map(
         (alt: Omit<DecisionAlternative, 'ownerUid' | 'caseId'>, idx: number) => ({
           id: `${activeId}_alt_${idx + 1}`,

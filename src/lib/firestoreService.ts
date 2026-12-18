@@ -241,19 +241,26 @@ export async function upsertCaseSingleton<T extends Record<string, unknown>>(
   payload: T,
 ): Promise<string> {
   const path = `${colName}/${docId}`;
+  const sanitizedPayload = { ...payload };
+  delete sanitizedPayload.id;
+  delete sanitizedPayload.ownerUid;
+  delete sanitizedPayload.caseId;
+  delete sanitizedPayload.createdAt;
+  delete sanitizedPayload.updatedAt;
+
   try {
     const ref = doc(db, colName, docId);
     const existing = await getDoc(ref);
     if (existing.exists()) {
       await updateDoc(ref, {
-        ...payload,
+        ...sanitizedPayload,
         updatedAt: serverTimestamp(),
       });
     } else {
       await setDoc(ref, {
         ownerUid: uid,
         caseId,
-        ...payload,
+        ...sanitizedPayload,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });

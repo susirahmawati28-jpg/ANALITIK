@@ -10,7 +10,7 @@ import { LoginView } from './components/LoginView';
 import { NewDecisionWorkflow } from './components/NewDecisionWorkflow';
 import { SettingsView } from './components/SettingsView';
 import { SidebarLayout } from './components/SidebarLayout';
-import { auth, logOut } from './lib/firebase';
+import { auth, buildApiUrl, logOut, parseJsonResponse } from './lib/firebase';
 import {
   createAgentRunLogs,
   deleteAllUserData,
@@ -94,11 +94,11 @@ function DecisionDeskApp() {
   }>({ aiConfigured: false, engine: 'rule_based' });
 
   useEffect(() => {
-    fetch('/api/health')
-      .then((r) => r.json())
+    fetch(buildApiUrl('/api/health'), { headers: { Accept: 'application/json' } })
+      .then((r) => parseJsonResponse<{ aiConfigured?: boolean; engine?: 'gemini_ai' | 'rule_based' }>(r, 'status server (/api/health)'))
       .then((d) => {
         if (typeof d.aiConfigured === 'boolean') {
-          setAiEngineStatus({ aiConfigured: d.aiConfigured, engine: d.engine });
+          setAiEngineStatus({ aiConfigured: d.aiConfigured, engine: d.engine || 'rule_based' });
         }
       })
       .catch(() => {
@@ -238,23 +238,40 @@ function DecisionDeskApp() {
     fileMeta: Omit<UploadedFileRecord, 'id' | 'ownerUid' | 'caseId' | 'createdAt' | 'updatedAt'>,
     analysisData: Omit<DataAnalysisResult, 'id' | 'ownerUid' | 'caseId' | 'createdAt' | 'updatedAt'>,
   ) => {
+    const cleanPreviewRows = (fileMeta.previewRows || []).slice(0, 20).map((row) => {
+      const cleanedRow: Record<string, string | number> = {};
+      for (const [k, v] of Object.entries(row || {})) {
+        if (k) {
+          cleanedRow[k] = v === undefined || v === null ? '' : v;
+        }
+      }
+      return cleanedRow;
+    });
+
     await upsertCaseSingleton('uploaded_files', `${targetCaseId}_file`, user.uid, targetCaseId, {
-      fileName: fileMeta.fileName,
+      fileName: (fileMeta.fileName || 'dataset.csv').slice(0, 200),
       fileType: fileMeta.fileType,
-      rowCount: fileMeta.rowCount,
-      detectedColumns: fileMeta.detectedColumns,
-      columnMapping: fileMeta.columnMapping,
+      rowCount: Math.max(0, Math.round(Number(fileMeta.rowCount) || 0)),
+      detectedColumns: (fileMeta.detectedColumns || []).slice(0, 60),
+      columnMapping: fileMeta.columnMapping || {},
       qualitySummary: fileMeta.qualitySummary,
-      warnings: fileMeta.warnings,
+      warnings: (fileMeta.warnings || []).slice(0, 50),
       validationStatus: fileMeta.validationStatus,
-      previewRows: fileMeta.previewRows,
+      previewRows: cleanPreviewRows,
     });
     await upsertCaseSingleton(
       'data_analysis_results',
       `${targetCaseId}_analysis`,
       user.uid,
       targetCaseId,
-      analysisData as Record<string, unknown>,
+      {
+        metrics: analysisData.metrics,
+        salesTrend: (analysisData.salesTrend || []).slice(0, 120),
+        productPerformance: (analysisData.productPerformance || []).slice(0, 100),
+        missingMetrics: (analysisData.missingMetrics || []).slice(0, 30),
+        limitations: (analysisData.limitations || []).slice(0, 30),
+        insights: (analysisData.insights || []).slice(0, 30),
+      },
     );
     await refreshWorkspace(user.uid, targetCaseId);
   };
@@ -273,16 +290,20 @@ function DecisionDeskApp() {
     },
   ) => {
     if (bundle.diagnosis) {
+      const confLevel =
+        bundle.diagnosis.confidenceLevel === 'Tinggi' || bundle.diagnosis.confidenceLevel === 'Rendah'
+          ? bundle.diagnosis.confidenceLevel
+          : 'Sedang';
       await upsertCaseSingleton('diagnosis_results', `${targetCaseId}_diagnosis`, user.uid, targetCaseId, {
-        problemSummary: bundle.diagnosis.problemSummary,
-        rootCauses: bundle.diagnosis.rootCauses,
-        supportingEvidence: bundle.diagnosis.supportingEvidence,
-        facts: bundle.diagnosis.facts,
-        hypotheses: bundle.diagnosis.hypotheses,
-        missingInformation: bundle.diagnosis.missingInformation,
-        confidenceLevel: bundle.diagnosis.confidenceLevel,
-        confidenceScore: bundle.diagnosis.confidenceScore,
-        limitations: bundle.diagnosis.limitations,
+        problemSummary: (bundle.diagnosis.problemSummary || 'Ringkasan diagnosis belum tersedia.').slice(0, 3000),
+        rootCauses: (bundle.diagnosis.rootCauses || []).slice(0, 20),
+        supportingEvidence: (bundle.diagnosis.supportingEvidence || []).slice(0, 20),
+        facts: (bundle.diagnosis.facts || []).slice(0, 20),
+        hypotheses: (bundle.diagnosis.hypotheses || []).slice(0, 20),
+        missingInformation: (bundle.diagnosis.missingInformation || []).slice(0, 20),
+        confidenceLevel: confLevel,
+        confidenceScore: Math.max(0, Math.min(100, Number(bundle.diagnosis.confidenceScore) || 0)),
+        limitations: (bundle.diagnosis.limitations || []).slice(0, 20),
       });
     }
     if (bundle.alternatives) {
@@ -290,45 +311,46 @@ function DecisionDeskApp() {
     }
     if (bundle.riskAssessment) {
       await upsertCaseSingleton('risk_assessments', `${targetCaseId}_risk`, user.uid, targetCaseId, {
-        riskItems: bundle.riskAssessment.riskItems,
+        riskItems: (bundle.riskAssessment.riskItems || []).slice(0, 25),
         scenarios: bundle.riskAssessment.scenarios,
       });
     }
     if (bundle.criteria) {
-      const totalWeight = bundle.criteria.reduce((s, c) => s + (Number(c.weight) || 0), 0);
+      const clampedCriteria = bundle.criteria.slice(0, 20);
+      const totalWeight = clampedCriteria.reduce((s, c) => s + (Number(c.weight) || 0), 0);
       await upsertCaseSingleton('evaluation_criteria', `${targetCaseId}_criteria`, user.uid, targetCaseId, {
-        criteria: bundle.criteria,
-        totalWeight,
+        criteria: clampedCriteria,
+        totalWeight: Math.max(0, Math.min(1000, totalWeight)),
       });
     }
     if (bundle.evaluation) {
       await upsertCaseSingleton('evaluation_results', `${targetCaseId}_eval`, user.uid, targetCaseId, {
-        decisionMatrix: bundle.evaluation.decisionMatrix,
-        normalizedMatrix: bundle.evaluation.normalizedMatrix,
-        rankedAlternatives: bundle.evaluation.rankedAlternatives,
-        explanation: bundle.evaluation.explanation,
-        isValid: bundle.evaluation.isValid,
-        validationErrors: bundle.evaluation.validationErrors,
+        decisionMatrix: (bundle.evaluation.decisionMatrix || []).slice(0, 20),
+        normalizedMatrix: (bundle.evaluation.normalizedMatrix || []).slice(0, 20),
+        rankedAlternatives: (bundle.evaluation.rankedAlternatives || []).slice(0, 20),
+        explanation: (bundle.evaluation.explanation || '').slice(0, 3500),
+        isValid: Boolean(bundle.evaluation.isValid),
+        validationErrors: (bundle.evaluation.validationErrors || []).slice(0, 20),
       });
     }
     if (bundle.recommendation) {
       await upsertCaseSingleton('recommendations', `${targetCaseId}_rec`, user.uid, targetCaseId, {
-        primaryStrategy: bundle.recommendation.primaryStrategy,
-        rationale: bundle.recommendation.rationale,
-        supportingEvidence: bundle.recommendation.supportingEvidence,
-        decisionScore: bundle.recommendation.decisionScore,
-        assumptions: bundle.recommendation.assumptions,
-        risks: bundle.recommendation.risks,
-        expectedImpact: bundle.recommendation.expectedImpact,
-        backupAlternative: bundle.recommendation.backupAlternative,
-        successConditions: bundle.recommendation.successConditions,
+        primaryStrategy: (bundle.recommendation.primaryStrategy || 'Strategi Prioritas').slice(0, 300),
+        rationale: (bundle.recommendation.rationale || 'Disusun berdasarkan hasil evaluasi SAW.').slice(0, 3000),
+        supportingEvidence: (bundle.recommendation.supportingEvidence || []).slice(0, 20),
+        decisionScore: Math.max(0, Math.min(10, Number(bundle.recommendation.decisionScore) || 0)),
+        assumptions: (bundle.recommendation.assumptions || []).slice(0, 20),
+        risks: (bundle.recommendation.risks || []).slice(0, 20),
+        expectedImpact: (bundle.recommendation.expectedImpact || '').slice(0, 2000),
+        backupAlternative: (bundle.recommendation.backupAlternative || '-').slice(0, 1200),
+        successConditions: (bundle.recommendation.successConditions || []).slice(0, 20),
         approvalStatus: bundle.recommendation.approvalStatus,
-        approvalNote: bundle.recommendation.approvalNote,
+        approvalNote: (bundle.recommendation.approvalNote || '').slice(0, 1000),
       });
     }
     if (bundle.actionPlanItems) {
       await upsertCaseSingleton('action_plans', `${targetCaseId}_plan`, user.uid, targetCaseId, {
-        items: bundle.actionPlanItems,
+        items: bundle.actionPlanItems.slice(0, 30),
       });
     }
     if (bundle.agentRuns && bundle.agentRuns.length > 0) {
